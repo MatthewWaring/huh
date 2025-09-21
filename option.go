@@ -7,6 +7,7 @@ type Option[T comparable] struct {
 	Key      string
 	Value    T
 	selected bool
+	startPos bool
 }
 
 // NewOptions returns new options from a list of values.
@@ -26,8 +27,15 @@ func NewOption[T comparable](key string, value T) Option[T] {
 	return Option[T]{Key: key, Value: value}
 }
 
+// StartFrom allows sets the cursor to start from this option.
+func (o Option[T]) StartFrom(start bool) Option[T] {
+	o.startPos = start
+	return o
+}
+
 // Selected sets whether the option is currently selected.
 func (o Option[T]) Selected(selected bool) Option[T] {
+	o.startPos = true
 	o.selected = selected
 	return o
 }

@@ -1465,3 +1465,192 @@ func requireContains(tb testing.TB, s, subtr string) {
 		tb.Fatalf("%q does not contain %q", s, subtr)
 	}
 }
+
+func TestPositionReset(t *testing.T) {
+	type Taco struct {
+		Toppings []string
+		Sides    []string
+	}
+
+	type Order struct {
+		Taco Taco
+	}
+
+	var taco Taco
+	order := Order{Taco: taco}
+
+	f := NewForm(
+		// Prompt for toppings and special instructions.
+		// The customer can ask for up to 4 toppings.
+		NewGroup(
+			NewMultiSelect[string]().
+				Title("Toppings").
+				Description("Choose up to 4.").
+				Options(
+					NewOption("Lettuce", "lettuce").StartFrom(true),
+					NewOption("Tomatoes", "tomatoes"),
+					NewOption("Corn", "corn"),
+					NewOption("Salsa", "salsa"),
+					NewOption("Sour Cream", "sour cream").Selected(true),
+					NewOption("Cheese", "cheese").Selected(true),
+				).
+				Validate(func(t []string) error {
+					if len(t) <= 0 {
+						return fmt.Errorf("at least one topping is required")
+					}
+					return nil
+				}).
+				Value(&order.Taco.Toppings).
+				Filterable(true).
+				Limit(4),
+		),
+		NewGroup(
+			NewMultiSelect[string]().
+				Title("Sides").
+				Description("Choose up to 4.").
+				Options(
+					NewOption("Fries", "fries"),
+					NewOption("Onion Rings", "onion rings"),
+					NewOption("Drink", "drink"),
+					NewOption("Rice", "rice").Selected(true),
+				).
+				Value(&order.Taco.Sides).
+				Filterable(true).
+				Limit(4),
+		),
+	)
+
+	f.Update(f.Init())
+
+	view := ansi.Strip(f.View())
+
+	//
+	// ┃ Toppings
+	// ┃ Choose up to 4.
+	// ┃ > • Lettuce
+	// ┃   • Tomatoes
+	// ┃   • Corn
+	// ┃   • Salsa
+	// ┃   ✓ Sour Cream
+	// ┃   ✓ Cheese
+	//
+	//  x toggle • ↑ up • ↓ down • enter confirm • shift+tab back
+	//
+
+	if !strings.Contains(view, "┃ Toppings") {
+		t.Log(pretty.Render(view))
+		t.Fatal("Expected form to show toppings title")
+	}
+
+	if !strings.Contains(view, "┃ Choose up to 4.") {
+		t.Log(pretty.Render(view))
+		t.Error("Expected form to show toppings description")
+	}
+
+	if !strings.Contains(view, "┃ > • Lettuce") {
+		t.Log(pretty.Render(view))
+		t.Error("Expected cursor to be placed on lettuce")
+	}
+
+	if !strings.Contains(view, "┃   • Tomatoes") {
+		t.Log(pretty.Render(view))
+		t.Error("Expected form to contain Tomatoes")
+	}
+
+	if !strings.Contains(view, "┃   • Corn") {
+		t.Log(pretty.Render(view))
+		t.Error("Expected form to contain Corn")
+	}
+
+	if !strings.Contains(view, "┃   • Salsa") {
+		t.Log(pretty.Render(view))
+		t.Error("Expected form to contain Salsa")
+	}
+
+	if !strings.Contains(view, "┃   ✓ Sour Cream") {
+		t.Log(pretty.Render(view))
+		t.Error("Expected form to show pre-selected Sour Cream")
+	}
+
+	if !strings.Contains(view, "┃   ✓ Cheese") {
+		t.Log(pretty.Render(view))
+		t.Error("Expected form to show pre-selected Cheese")
+	}
+
+	m, _ := f.Update(keys('j'))
+	view = ansi.Strip(m.View())
+
+	if !strings.Contains(view, "┃ > • Tomatoes ") {
+		t.Log(pretty.Render(view))
+		t.Error("Expected cursor to be placed on Tomatoes")
+	}
+
+	m, _ = m.Update(keys('x'))
+	view = ansi.Strip(m.View())
+
+	if !strings.Contains(view, "┃ > ✓ Tomatoes ") {
+		t.Log(pretty.Render(view))
+		t.Error("Expected Tomatoes to be selected")
+	}
+
+	m, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = batchUpdate(m, cmd)
+
+	view = ansi.Strip(m.View())
+
+	//
+	// ┃ Sides
+	// ┃ Choose up to 4.
+	// ┃ > ✓ Rice
+	// ┃
+	// ┃
+	// ┃
+	//
+	//  x toggle • ↑ up • ↓ down • enter confirm • shift+tab back
+	//
+
+	if !strings.Contains(view, "┃ Sides") {
+		t.Log(pretty.Render(view))
+		t.Fatal("Expected form to show sides title")
+	}
+
+	if !strings.Contains(view, "┃ Choose up to 4.") {
+		t.Log(pretty.Render(view))
+		t.Error("Expected form to show sides description")
+	}
+
+	if !strings.Contains(view, "┃ > ✓ Rice") {
+		t.Log(pretty.Render(view))
+		t.Error("Expected form to show selected Rice")
+	}
+
+	m, _ = m.Update(keys('k'))
+	view = ansi.Strip(m.View())
+
+	//
+	// ┃ Sides
+	// ┃ Choose up to 4.
+	// ┃   • Fries
+	// ┃   • Onion Rings
+	// ┃ > • Drink
+	// ┃   ✓ Rice
+	//
+	//  x toggle • ↑ up • ↓ down • enter confirm • shift+tab back
+	//
+
+	if !strings.Contains(view, "┃ > • Drink") {
+		t.Log(pretty.Render(view))
+		t.Error("Expected cursor to be at Drink")
+	}
+
+	if !strings.Contains(view, "┃   • Onion Rings") {
+		t.Log(pretty.Render(view))
+		t.Error("Expected cursor to be at Onion Rings")
+	}
+
+	if !strings.Contains(view, "┃   • Fries") {
+		t.Log(pretty.Render(view))
+		t.Error("Expected cursor to be at Fries")
+	}
+
+}

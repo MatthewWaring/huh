@@ -147,12 +147,11 @@ func (m *MultiSelect[T]) selectOptions() {
 	}
 
 	for i, o := range m.options.val {
-		if !o.selected {
-			continue
+		if o.startPos {
+			m.cursor = i
+			m.viewport.YOffset = i
+			break
 		}
-		m.cursor = i
-		m.viewport.YOffset = i
-		break
 	}
 }
 
